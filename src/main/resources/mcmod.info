@@ -1,0 +1,10 @@
+[
+  {
+    "modid": "entityride",
+    "name": "Alfheim EntityRide",
+    "description": "Boats, pigs and horses are moved by their rider's client, as since Minecraft 1.9, on servers that offer it.",
+    "version": "1.1",
+    "mcversion": "1.7.2",
+    "authorList": ["Alfheim"]
+  }
+]
