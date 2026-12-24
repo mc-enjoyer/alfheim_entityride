@@ -9,9 +9,10 @@ import net.minecraft.entity.passive.EntityHorse;
 import net.minecraft.util.MathHelper;
 
 /**
- * One vehicle this client moves, from a CONTROL message on. Boats are moved by the game itself:
- * a 1.7.2 client already runs the whole boat of its own player, only nobody ever heard of it. Pigs
- * and horses are moved here, by the rules the server moves them with.
+ * One vehicle this client moves, from a CONTROL message on: pigs and horses by the rules the
+ * server moves them with, boats as {@link BoatHandling} has it. On a server from before that
+ * (its parameters for a boat are 0) the game itself moves the boat: a 1.7.2 client already runs
+ * the whole boat of its own player, only nobody ever heard of it.
  */
 final class Driver {
     private static final int BOAT = 0, PIG = 1;
@@ -22,7 +23,10 @@ final class Driver {
     private int waited;
     private double x, y, z, motionX, motionY, motionZ;
     private float yaw, pitch;
-    /** Input factor, ground speed, air speed, jump, Jump Boost, step height. */
+    /**
+     * Input factor, ground speed, air speed, jump, Jump Boost, step height. A boat's first two: what
+     * the keys add to its speed each tick, and the share of it that it keeps.
+     */
     private final float[] params = new float[6];
 
     private boolean jumpKey, leapt;
@@ -56,8 +60,13 @@ final class Driver {
         }
     }
 
+    /** The game moves the boat, not we. */
+    private boolean gameMoves() {
+        return kind == BOAT && params[0] <= 0;
+    }
+
     void push(double px, double py, double pz) {
-        if (kind == BOAT && vehicle != null) {
+        if (gameMoves() && vehicle != null) {
             vehicle.addVelocity(px, py, pz);
         } else {
             motionX += px;
@@ -105,7 +114,7 @@ final class Driver {
             vehicle.motionX = motionX;
             vehicle.motionY = motionY;
             vehicle.motionZ = motionZ;
-            if (kind == BOAT) {
+            if (gameMoves()) {
                 // the game moves it from here in its next tick; to say "not moved" now would be to say
                 // that it has lost its speed
                 return false;
@@ -113,6 +122,8 @@ final class Driver {
         }
         if (kind != BOAT) {
             move((EntityLivingBase) vehicle, player);
+        } else if (!gameMoves()) {
+            boat(player);
         } else {
             // the game has just moved it
             yaw = vehicle.rotationYaw;
@@ -126,6 +137,25 @@ final class Driver {
 
     ByteBuf position(ByteBuf b) {
         return b.writeInt(epoch).writeDouble(x).writeDouble(y).writeDouble(z).writeFloat(yaw).writeFloat(pitch);
+    }
+
+    private void boat(EntityPlayerSP player) {
+        Entity e = vehicle;
+        // the game has moved it in its own update: back to where it was
+        boolean ground = grounded != null ? grounded : e.onGround;
+        e.setPosition(x, y, z);
+        e.motionX = motionX;
+        e.motionY = motionY;
+        e.motionZ = motionZ;
+        e.onGround = ground;
+        yaw = BoatHandling.tick(e, yaw, player.rotationYaw, player.movementInput.moveForward, player.movementInput.moveStrafe, params[0], params[1], null);
+        pitch = 0;
+        grounded = e.onGround;
+        // (left on the boat too: the game splashes by it)
+        motionX = e.motionX;
+        motionY = e.motionY;
+        motionZ = e.motionZ;
+        e.updateRiderPosition();
     }
 
     private void move(EntityLivingBase e, EntityPlayerSP player) {

@@ -24,7 +24,7 @@ import net.minecraft.network.play.client.C17PacketCustomPayload;
  */
 @Mod(modid = "entityride", name = "Alfheim EntityRide", version = EntityRide.VERSION, acceptableRemoteVersions = "*")
 public final class EntityRide {
-    static final String VERSION = "1.1";
+    static final String VERSION = "1.2";
     private static final String CHANNEL = "RB|EntityRide";
     private static final int PROTOCOL = 1;
 
